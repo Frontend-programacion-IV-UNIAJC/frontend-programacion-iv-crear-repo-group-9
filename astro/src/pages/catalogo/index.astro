@@ -5,7 +5,13 @@ import { obtenerSnacks } from "../../services/api.js";
 
 const { items, desdeRespaldo } = await obtenerSnacks();
 
-// Opciones de filtro calculadas desde los datos reales con Set
+const normalizarTexto = (texto: string) =>
+  texto
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .trim();
+
 const alergenosDisponibles = Array.from(
   new Set(items.flatMap((snack) => snack.alergenos))
 ).sort((a, b) => a.localeCompare(b, "es"));
@@ -37,62 +43,144 @@ const alergenosDisponibles = Array.from(
         <select id="filtro-alergeno">
           <option value="">Todos los alérgenos declarados</option>
           {alergenosDisponibles.map((alergeno) => (
-            <option value={alergeno.toLowerCase()}>{alergeno}</option>
+            <option value={normalizarTexto(alergeno)}>{alergeno}</option>
           ))}
         </select>
       </div>
     </div>
 
-    <p id="mensaje-vacio" class="vacio" hidden>
-      No hay productos que coincidan con la búsqueda o el filtro seleccionado.
-    </p>
+    <div id="resultados-catalogo" class="catalogo_resultados">
+      <p class="catalogo_conteo" role="status">
+        <strong id="conteo-numero">{items.length}</strong>{" "}
+        <span id="conteo-texto">
+          {items.length === 1 ? "producto encontrado" : "productos encontrados"}
+        </span>
+      </p>
 
-    <div id="grilla-catalogo" class="grilla">
-      {items.map((snack) => (
-        <div
-          class="item-filtro"
-          data-texto={`${snack.nombre} ${snack.marca}`.toLowerCase()}
-          data-alergenos={snack.alergenos.join("|").toLowerCase()}
-        >
-          <TarjetaSnack snack={snack} />
-        </div>
-      ))}
+      <div id="sin-resultados" class="vacio" hidden>
+        <p>No hay productos que coincidan con la búsqueda o el filtro seleccionado.</p>
+        <button id="limpiar-filtros" type="button" class="btn-limpiar">
+          Ver todos los productos
+        </button>
+      </div>
+
+      <ul id="grilla-catalogo" class="grilla rejilla">
+        {items.map((snack) => (
+          <li
+            class="item-filtro"
+            data-id={snack.id}
+            data-alergenos={snack.alergenos.map(normalizarTexto).join("|")}
+            data-buscar={normalizarTexto(`${snack.nombre} ${snack.marca}`)}
+          >
+            <TarjetaSnack snack={snack} />
+          </li>
+        ))}
+      </ul>
+
+      <nav class="paginacion" aria-label="Paginación del catálogo" hidden>
+        <button type="button" data-ir="anterior" disabled>Anterior</button>
+        <span id="paginacion-info" aria-live="polite">Página 1 de 1</span>
+        <button type="button" data-ir="siguiente" disabled>Siguiente</button>
+      </nav>
     </div>
   </section>
 </Layout>
 
 <script>
-  const inputBusqueda = document.getElementById("buscador-snack");
-  const selectAlergeno = document.getElementById("filtro-alergeno");
-  const tarjetas = Array.from(document.querySelectorAll(".item-filtro"));
-  const mensajeVacio = document.getElementById("mensaje-vacio");
+  const POR_PAGINA = 6;
 
-  const filtrar = () => {
-    const texto = (inputBusqueda instanceof HTMLInputElement ? inputBusqueda.value : "").trim().toLowerCase();
-    const alergeno = selectAlergeno instanceof HTMLSelectElement ? selectAlergeno.value.trim().toLowerCase() : "";
+  const campo = document.querySelector<HTMLInputElement>("#buscador-snack")!;
+  const filtroAlergeno = document.querySelector<HTMLSelectElement>("#filtro-alergeno")!;
+  const items = [...document.querySelectorAll<HTMLLIElement>(".rejilla > li")];
+  const conteoNumero = document.querySelector<HTMLElement>("#conteo-numero")!;
+  const conteoTexto = document.querySelector<HTMLElement>("#conteo-texto")!;
+  const sinResultados = document.querySelector<HTMLElement>("#sin-resultados")!;
+  const limpiar = document.querySelector<HTMLButtonElement>("#limpiar-filtros")!;
+  const paginacion = document.querySelector<HTMLElement>(".paginacion")!;
+  const anterior = paginacion.querySelector<HTMLButtonElement>('[data-ir="anterior"]')!;
+  const siguiente = paginacion.querySelector<HTMLButtonElement>('[data-ir="siguiente"]')!;
+  const infoPagina = document.querySelector<HTMLElement>("#paginacion-info")!;
+  const resultados = document.querySelector<HTMLElement>("#resultados-catalogo")!;
 
-    let visibles = 0;
-
-    for (const nodo of tarjetas) {
-      if (!(nodo instanceof HTMLElement)) continue;
-      const campoTexto = nodo.dataset.texto ?? "";
-      const campoAlergenos = nodo.dataset.alergenos ?? "";
-
-      const coincideTexto = !texto || campoTexto.includes(texto);
-      const coincideAlergeno = !alergeno || campoAlergenos.split("|").includes(alergeno);
-
-      const mostrar = coincideTexto && coincideAlergeno;
-      nodo.hidden = !mostrar;
-      if (mostrar) visibles += 1;
-    }
-
-    if (mensajeVacio instanceof HTMLElement) {
-      mensajeVacio.hidden = visibles > 0;
-    }
+  const estado = {
+    texto: "",
+    alergeno: "",
+    pagina: 1,
   };
 
-  inputBusqueda?.addEventListener("input", filtrar);
-  selectAlergeno?.addEventListener("change", filtrar);
+  function normalizar(texto: string) {
+    return texto
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase()
+      .trim();
+  }
+
+  function cumple(item: HTMLLIElement) {
+    const buscar = item.dataset.buscar ?? "";
+    const alergenos = (item.dataset.alergenos ?? "").split("|").filter(Boolean);
+
+    const porTexto = !estado.texto || buscar.includes(estado.texto);
+    const porAlergeno = !estado.alergeno || alergenos.includes(estado.alergeno);
+    return porTexto && porAlergeno;
+  }
+
+  function mostrar() {
+    const encontrados = items.filter(cumple);
+    const totalPaginas = Math.max(1, Math.ceil(encontrados.length / POR_PAGINA));
+    if (estado.pagina > totalPaginas) estado.pagina = totalPaginas;
+
+    const desde = (estado.pagina - 1) * POR_PAGINA;
+    const visibles = encontrados.slice(desde, desde + POR_PAGINA);
+
+    items.forEach((item) => {
+      item.hidden = !visibles.includes(item);
+    });
+
+    conteoNumero.textContent = String(encontrados.length);
+    conteoTexto.textContent =
+      encontrados.length === 1 ? "producto encontrado" : "productos encontrados";
+    sinResultados.hidden = encontrados.length > 0;
+
+    paginacion.hidden = totalPaginas <= 1;
+    infoPagina.textContent = `Página ${estado.pagina} de ${totalPaginas}`;
+    anterior.disabled = estado.pagina <= 1;
+    siguiente.disabled = estado.pagina >= totalPaginas;
+  }
+
+  campo.addEventListener("input", () => {
+    estado.texto = normalizar(campo.value);
+    estado.pagina = 1;
+    mostrar();
+  });
+
+  filtroAlergeno.addEventListener("change", () => {
+    estado.alergeno = normalizar(filtroAlergeno.value);
+    estado.pagina = 1;
+    mostrar();
+  });
+
+  limpiar.addEventListener("click", () => {
+    campo.value = "";
+    filtroAlergeno.value = "";
+    estado.texto = "";
+    estado.alergeno = "";
+    estado.pagina = 1;
+    mostrar();
+    campo.focus();
+  });
+
+  paginacion.addEventListener("click", (evento) => {
+    const boton = (evento.target as HTMLElement | null)?.closest("button");
+    if (!boton || boton.disabled) return;
+
+    if (boton.dataset.ir === "anterior") estado.pagina -= 1;
+    if (boton.dataset.ir === "siguiente") estado.pagina += 1;
+    mostrar();
+    resultados.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  mostrar();
 </script>
 
 <style>
@@ -138,7 +226,21 @@ const alergenosDisponibles = Array.from(
     font: inherit;
   }
 
+  .catalogo_resultados {
+    display: grid;
+    gap: var(--esp-4);
+  }
+
+  .catalogo_conteo {
+    margin: 0;
+    font-size: var(--texto-sm);
+    color: var(--color-texto-suave);
+  }
+
   .grilla {
+    list-style: none;
+    margin: 0;
+    padding: 0;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     gap: var(--esp-4);
@@ -149,5 +251,37 @@ const alergenosDisponibles = Array.from(
     border: 1px solid var(--color-borde);
     border-radius: var(--radio-m);
     color: var(--color-texto-suave);
+    display: grid;
+    gap: var(--esp-3);
+    justify-items: start;
+  }
+
+  .vacio p {
+    margin: 0;
+  }
+
+  .btn-limpiar,
+  .paginacion button {
+    min-height: 44px;
+    padding: 0 var(--esp-3);
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio-s);
+    background: var(--color-superficie);
+    color: var(--color-texto);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .paginacion button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .paginacion {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--esp-3);
   }
 </style>
