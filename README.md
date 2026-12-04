@@ -18,3 +18,9 @@
 | Sodio / Sal (g) | `nutriments.salt_100g` | traducido |
 | Alérgenos | `allergens_tags` | traducido |
 | Sellos / Etiquetas | `nutriscore_grade` / `nova_group` | estimado |
+
+## Funcionalidades del catálogo (EtiquetaClara)
+ 
+| Qué se puede buscar | Qué filtros hay | Qué se guarda en favoritos |
+| :--- | :--- | :--- |
+| Nombre del producto y marca (sin distinción de mayúsculas ni tildes) | Alérgeno declarado por el fabricante (o todos) | IDs de los snacks guardados en `localStorage` (`etiquetaclara:favoritos`) |

@@ -27,9 +27,11 @@ const base = import.meta.env.BASE_URL.endsWith("/")
       </p>
     )}
 
+    <p id="favoritos-conteo" class="favoritos_conteo" role="status" hidden></p>
+
     <div id="estado-vacio" class="vacio" hidden>
       <p>Aún no tienes snacks guardados en favoritos.</p>
-      <a class="btn-ir-catalogo" href={`${base}catalogo.astro`}>Ir al catálogo</a>
+      <a class="btn-ir-catalogo" href={`${base}catalogo/`}>Ir al catálogo</a>
     </div>
 
     <div id="lista-favoritos" class="grilla">
@@ -70,26 +72,15 @@ const base = import.meta.env.BASE_URL.endsWith("/")
 </Layout>
 
 <script>
-  const clave = "etiquetaclara_favoritos";
+  import { leerFavoritos, alternarFavorito } from "../scripts/favoritos.js";
+
   const tarjetas = Array.from(document.querySelectorAll("[data-snack-id]"));
   const estadoVacio = document.getElementById("estado-vacio");
+  const conteo = document.getElementById("favoritos-conteo");
   const botonLimpiar = document.getElementById("limpiar-favoritos");
 
-  const leerIds = () => {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(clave) || "[]");
-      return Array.isArray(parsed) ? parsed.map(String) : [];
-    } catch {
-      return [];
-    }
-  };
-
-  const guardarIds = (ids: string[]) => {
-    localStorage.setItem(clave, JSON.stringify(ids));
-  };
-
   const renderizar = () => {
-    const idsActivos = new Set(leerIds());
+    const idsActivos = new Set(leerFavoritos());
     let visibles = 0;
 
     for (const tarjeta of tarjetas) {
@@ -98,6 +89,12 @@ const base = import.meta.env.BASE_URL.endsWith("/")
       const mostrar = idsActivos.has(id);
       tarjeta.hidden = !mostrar;
       if (mostrar) visibles += 1;
+    }
+
+    if (conteo instanceof HTMLElement) {
+      conteo.hidden = visibles === 0;
+      conteo.textContent =
+        visibles === 1 ? "1 producto guardado" : `${visibles} productos guardados`;
     }
 
     if (estadoVacio instanceof HTMLElement) {
@@ -114,18 +111,18 @@ const base = import.meta.env.BASE_URL.endsWith("/")
     if (!(objetivo instanceof HTMLElement)) return;
 
     const idQuitar = objetivo.dataset.quitarId;
-    if (idQuitar) {
-      const restantes = leerIds().filter((id) => id !== idQuitar);
-      guardarIds(restantes);
-      renderizar();
+    if (idQuitar && leerFavoritos().includes(idQuitar)) {
+      alternarFavorito(idQuitar);
     }
   });
 
   botonLimpiar?.addEventListener("click", () => {
-    guardarIds([]);
-    renderizar();
+    for (const id of leerFavoritos()) {
+      alternarFavorito(id);
+    }
   });
 
+  document.addEventListener("favoritos:cambio", renderizar);
   renderizar();
 </script>
 
@@ -147,6 +144,13 @@ const base = import.meta.env.BASE_URL.endsWith("/")
     align-items: center;
     justify-content: space-between;
     gap: var(--esp-3);
+  }
+
+  .favoritos_conteo {
+    margin: 0;
+    font-size: var(--texto-sm);
+    font-weight: 600;
+    color: var(--color-texto-suave);
   }
 
   .btn-limpiar,

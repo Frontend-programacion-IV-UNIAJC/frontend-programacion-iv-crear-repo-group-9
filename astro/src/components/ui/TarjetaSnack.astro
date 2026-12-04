@@ -27,6 +27,15 @@ const hrefDetalle = `${base}catalogo/${encodeURIComponent(snack.id)}/`;
     ) : (
       <div class="tarjeta_sin-imagen" aria-hidden="true">Sin foto</div>
     )}
+    <button
+      type="button"
+      class="tarjeta_favorito"
+      data-id={snack.id}
+      aria-pressed="false"
+      aria-label={`Guardar ${snack.nombre} en favoritos`}
+    >
+      ♥
+    </button>
   </div>
   <div class="tarjeta_cuerpo">
     <p class="tarjeta_marca">{snack.marca}</p>
@@ -35,6 +44,34 @@ const hrefDetalle = `${base}catalogo/${encodeURIComponent(snack.id)}/`;
     </h2>
   </div>
 </article>
+
+<script>
+  import { leerFavoritos, alternarFavorito } from "../../scripts/favoritos.js";
+
+  const guardados = new Set(leerFavoritos());
+  const botones = document.querySelectorAll<HTMLButtonElement>(".tarjeta_favorito");
+
+  botones.forEach((boton) => {
+    const id = boton.dataset.id ?? "";
+    boton.setAttribute("aria-pressed", String(guardados.has(id)));
+
+    boton.addEventListener("click", (evento) => {
+      evento.preventDefault();
+      evento.stopPropagation();
+      const activa = alternarFavorito(id);
+      boton.setAttribute("aria-pressed", String(activa));
+    });
+  });
+
+  document.addEventListener("favoritos:cambio", (evento) => {
+    const detalle = (evento as CustomEvent<string[]>).detail ?? [];
+    const activos = new Set(detalle.map(String));
+    botones.forEach((boton) => {
+      const id = boton.dataset.id ?? "";
+      boton.setAttribute("aria-pressed", String(activos.has(id)));
+    });
+  });
+</script>
 
 <style>
   .tarjeta {
@@ -45,9 +82,11 @@ const hrefDetalle = `${base}catalogo/${encodeURIComponent(snack.id)}/`;
     display: flex;
     flex-direction: column;
     box-shadow: var(--sombra-1);
+    position: relative;
   }
 
   .tarjeta_media {
+    position: relative;
     aspect-ratio: 4 / 3;
     background: var(--color-superficie);
     display: grid;
@@ -65,6 +104,29 @@ const hrefDetalle = `${base}catalogo/${encodeURIComponent(snack.id)}/`;
     color: var(--color-texto-suave);
     font-size: var(--texto-sm);
     font-weight: 600;
+  }
+
+  .tarjeta_favorito {
+    position: absolute;
+    top: var(--esp-2);
+    right: var(--esp-2);
+    z-index: 2;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 999px;
+    border: 1px solid var(--color-borde);
+    background: var(--color-fondo);
+    color: var(--color-texto);
+    font-size: var(--texto-base);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+
+  .tarjeta_favorito[aria-pressed="true"] {
+    background: var(--color-marca);
+    border-color: var(--color-marca);
+    color: #ffffff;
   }
 
   .tarjeta_cuerpo {
