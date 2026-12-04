@@ -19,7 +19,11 @@
 | Alérgenos | `allergens_tags` | traducido |
 | Sellos / Etiquetas | `nutriscore_grade` / `nova_group` | estimado |
 
-## Funcionalidades del catálogo (EtiquetaClara)
+## Evidencia del taller
+ 
+- **Pull Request fusionado en `main`:** [PR #3 — buscador, filtros, paginación y favoritos con JavaScript](https://github.com/frontend-programacion-IV-UNIAJC/frontend-programacion-iv-crear-repo-group-9/pull/3)
+- **URL publicada (Listado):** https://frontend-programacion-iv-uniajc.github.io/frontend-programacion-iv-crear-repo-group-9/catalogo/
+- **URL publicada (Favoritos):** https://frontend-programacion-iv-uniajc.github.io/frontend-programacion-iv-crear-repo-group-9/favoritos/
  
 | Qué se puede buscar | Qué filtros hay | Qué se guarda en favoritos |
 | :--- | :--- | :--- |
